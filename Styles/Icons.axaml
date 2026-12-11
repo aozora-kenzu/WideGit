@@ -1,0 +1,17 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+  <!-- Tabler icons (outline, 24x24) sebagai StreamGeometry agar Path.ico
+       otomatis mengikuti Foreground tombol (termasuk kontras gelap di tombol primary). -->
+  <StreamGeometry x:Key="IconDownload">M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2 -2v-2 M7 11l5 5l5 -5 M12 4l0 12</StreamGeometry>
+  <StreamGeometry x:Key="IconRefresh">M20 11a8.1 8.1 0 0 0 -15.5 -2m-.5 -4v4h4 M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4</StreamGeometry>
+  <StreamGeometry x:Key="IconFolder">M5 4h4l3 3h7a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-11a2 2 0 0 1 2 -2</StreamGeometry>
+
+  <!-- Tombol window (kotak 10x10, digambar sebagai vector Path, bukan glyph —
+       font IoskeleyMono subset tidak punya glyph minimize/maximize/close).
+       Bentuk close diambil dari tabler x.svg. -->
+  <StreamGeometry x:Key="WinMinimize">M0,5 H10</StreamGeometry>
+  <StreamGeometry x:Key="WinMaximize">M0.5,0.5 H9.5 V9.5 H0.5 Z</StreamGeometry>
+  <StreamGeometry x:Key="WinRestore">M2.5,2.5 V0.5 H9.5 V7.5 H7.5 M0.5,2.5 H7.5 V9.5 H0.5 Z</StreamGeometry>
+  <StreamGeometry x:Key="WinClose">M0.5,0.5 L9.5,9.5 M9.5,0.5 L0.5,9.5</StreamGeometry>
+</ResourceDictionary>

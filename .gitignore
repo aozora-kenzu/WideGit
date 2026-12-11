@@ -1,0 +1,23 @@
+# Build outputs
+bin/
+obj/
+dist/
+publish/
+release-assets/
+release-staging/
+release_notes.md
+
+# IDE & user files
+.vs/
+.idea/
+.vscode/
+*.user
+*.suo
+*.log
+
+# Portable runtime settings
+settings.json
+settings.json.tmp
+
+# Test results
+TestResults/

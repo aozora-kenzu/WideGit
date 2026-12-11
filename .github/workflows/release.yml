@@ -1,0 +1,144 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to publish (e.g. v0.1.4). Leave empty to use version from WideGit.csproj."
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build & Publish GitHub Release
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Resolve release tag and version
+        id: meta
+        shell: pwsh
+        run: |
+          if ("${{ github.event_name }}" -eq "workflow_dispatch") {
+            $tag = "${{ inputs.tag }}".Trim()
+            if ([string]::IsNullOrWhiteSpace($tag)) {
+              [xml]$csproj = Get-Content "WideGit.csproj" -Raw
+              $projVersion = $csproj.Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
+              $tag = "v$projVersion"
+            }
+          } else {
+            $tag = "${{ github.ref_name }}"
+          }
+
+          $version = $tag -replace '^v', ''
+          $isPrerelease = $version -match '-'
+
+          "tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "version=$version" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "prerelease=$($isPrerelease.ToString().ToLowerInvariant())" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
+          Write-Host "Resolved Tag: $tag | Version: $version | Prerelease: $isPrerelease"
+
+      - name: Extract release notes from CHANGELOG.md
+        shell: pwsh
+        run: |
+          $version = "${{ steps.meta.outputs.version }}"
+          $escapedVersion = [regex]::Escape($version)
+          $changelogPath = "CHANGELOG.md"
+          $notesPath = "release_notes.md"
+
+          $extracted = @()
+          if (Test-Path $changelogPath) {
+            $lines = Get-Content -Path $changelogPath -Encoding UTF8
+            $capturing = $false
+            foreach ($line in $lines) {
+              if (-not $capturing) {
+                if ($line -match "^##\s+\[?v?$escapedVersion\]?(\s|$)") {
+                  $capturing = $true
+                  continue
+                }
+              } else {
+                if ($line -match "^##\s+") {
+                  break
+                }
+                $extracted += $line
+              }
+            }
+          }
+
+          $body = ($extracted -join "`n").Trim()
+          if ([string]::IsNullOrWhiteSpace($body)) {
+            $body = "Release ${{ steps.meta.outputs.tag }} — see [CHANGELOG.md](CHANGELOG.md) for details."
+          }
+
+          Set-Content -Path $notesPath -Value $body -Encoding UTF8
+          Write-Host "=== Extracted Release Notes ==="
+          Get-Content -Path $notesPath
+
+      - name: Setup .NET 10 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Run unit tests
+        run: dotnet test WideGit.Tests/WideGit.Tests.csproj -c Release --nologo --verbosity normal
+
+      - name: Publish portable single-file (win-x64)
+        shell: pwsh
+        run: |
+          $version = "${{ steps.meta.outputs.version }}"
+          if (Test-Path "dist") { Remove-Item "dist" -Recurse -Force }
+          dotnet publish WideGit.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:Version=$version -o dist --nologo
+          if (Test-Path "dist/*.pdb") { Remove-Item "dist/*.pdb" -Force }
+
+      - name: Package portable zip and generate SHA256SUMS
+        shell: pwsh
+        run: |
+          $tag = "${{ steps.meta.outputs.tag }}"
+          $releaseDir = "release-assets"
+          $stagingDir = "release-staging"
+
+          if (Test-Path $releaseDir) { Remove-Item $releaseDir -Recurse -Force }
+          if (Test-Path $stagingDir) { Remove-Item $stagingDir -Recurse -Force }
+          New-Item -ItemType Directory -Path $releaseDir | Out-Null
+          New-Item -ItemType Directory -Path $stagingDir | Out-Null
+
+          Copy-Item "dist/WideGit.exe" "$stagingDir/WideGit.exe"
+          Copy-Item "README.md" "$stagingDir/README.md"
+          Copy-Item "CHANGELOG.md" "$stagingDir/CHANGELOG.md"
+          Copy-Item "LICENSE" "$stagingDir/LICENSE"
+
+          $zipName = "WideGit-$tag-win-x64-portable.zip"
+          $zipPath = Join-Path $releaseDir $zipName
+          Compress-Archive -Path "$stagingDir/*" -DestinationPath $zipPath -Force
+
+          Copy-Item "dist/WideGit.exe" (Join-Path $releaseDir "WideGit.exe")
+
+          $checksumLines = @()
+          foreach ($file in @($zipPath, (Join-Path $releaseDir "WideGit.exe"))) {
+            $hash = (Get-FileHash -Path $file -Algorithm SHA256).Hash.ToLowerInvariant()
+            $name = Split-Path -Path $file -Leaf
+            $checksumLines += "$hash  $name"
+          }
+          Set-Content -Path (Join-Path $releaseDir "SHA256SUMS.txt") -Value ($checksumLines -join "`n") -Encoding UTF8
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.tag }}
+          name: WideGit ${{ steps.meta.outputs.tag }}
+          body_path: release_notes.md
+          draft: false
+          prerelease: ${{ steps.meta.outputs.prerelease == 'true' }}
+          files: |
+            release-assets/WideGit-${{ steps.meta.outputs.tag }}-win-x64-portable.zip
+            release-assets/WideGit.exe
+            release-assets/SHA256SUMS.txt

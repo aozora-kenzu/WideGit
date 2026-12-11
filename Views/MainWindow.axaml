@@ -1,0 +1,258 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:WideGit.ViewModels"
+        xmlns:m="using:WideGit.Models"
+        xmlns:conv="using:WideGit.Views"
+        x:Class="WideGit.Views.MainWindow"
+        x:DataType="vm:MainViewModel"
+        Title="WideGit"
+        Icon="/Assets/app-icon.ico"
+        Width="980" Height="640" MinWidth="760" MinHeight="480"
+        WindowStartupLocation="CenterScreen"
+        WindowDecorations="None"
+        Background="{DynamicResource BgBrush}">
+
+  <Window.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceInclude Source="avares://WideGit/Styles/Icons.axaml" />
+      </ResourceDictionary.MergedDictionaries>
+      <conv:StatusKindToBrushConverter x:Key="StatusKindToBrush" />
+    </ResourceDictionary>
+  </Window.Resources>
+
+  <Grid>
+    <Grid RowDefinitions="40,*">
+
+      <!-- Header frameless: logo, tab navigasi, area drag, tombol window vector -->
+      <Border Name="HeaderBar" Grid.Row="0" Background="{DynamicResource SurfaceBrush}"
+              BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1">
+        <Grid ColumnDefinitions="Auto,Auto,*,Auto">
+          <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" Margin="14,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False">
+            <TextBlock Text="W" FontWeight="Bold" FontSize="16" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center" />
+            <TextBlock Text="WideGit" FontWeight="Bold" VerticalAlignment="Center" />
+            <TextBlock Text="{Binding AppVersion}" Classes="muted" FontSize="12" VerticalAlignment="Center" />
+          </StackPanel>
+
+          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" Margin="20,0,0,0" VerticalAlignment="Center">
+            <Button Content="Repositories"
+                    Classes="nav"
+                    Classes.active="{Binding IsRepositoriesTab}"
+                    Command="{Binding SelectRepositoriesTabCommand}" />
+            <Button Content="Logs"
+                    Classes="nav"
+                    Classes.active="{Binding IsLogsTab}"
+                    Command="{Binding SelectLogsTabCommand}" />
+            <Button Content="Settings"
+                    Classes="nav"
+                    Classes.active="{Binding IsSettingsTab}"
+                    Command="{Binding SelectSettingsTabCommand}" />
+          </StackPanel>
+
+          <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Stretch">
+            <Button Name="MinButton" Classes="winbtn" ToolTip.Tip="Minimize">
+              <Path Data="{StaticResource WinMinimize}" />
+            </Button>
+            <Button Name="MaxButton" Classes="winbtn" ToolTip.Tip="Maximize">
+              <Grid Width="10" Height="10">
+                <Path Name="MaxIcon" Data="{StaticResource WinMaximize}" />
+                <Path Name="RestoreIcon" Data="{StaticResource WinRestore}" IsVisible="False" />
+              </Grid>
+            </Button>
+            <Button Name="CloseButton" Classes="winbtn close" ToolTip.Tip="Close">
+              <Path Data="{StaticResource WinClose}" />
+            </Button>
+          </StackPanel>
+        </Grid>
+      </Border>
+
+      <!-- Konten -->
+      <Grid Grid.Row="1" Margin="12">
+
+        <!-- Halaman Repositories -->
+        <Grid RowDefinitions="Auto,Auto,*,Auto" IsVisible="{Binding IsRepositoriesTab}">
+
+          <!-- Toolbar -->
+          <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto">
+            <TextBox Text="{Binding ScanRoot}" PlaceholderText="Scan root folder, e.g. C:\repos">
+              <TextBox.KeyBindings>
+                <KeyBinding Gesture="Enter" Command="{Binding ScanCommand}" />
+              </TextBox.KeyBindings>
+            </TextBox>
+            <Button Grid.Column="1" Command="{Binding BrowseScanRootCommand}" Margin="8,0,0,0" IsEnabled="{Binding !IsBusy}" ToolTip.Tip="Pick the scan root folder">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <Path Classes="ico" Data="{StaticResource IconFolder}" />
+                <TextBlock Text="Browse" VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+            <Button Grid.Column="2" Command="{Binding ScanCommand}" Margin="8,0,0,0" IsEnabled="{Binding !IsBusy}" ToolTip.Tip="Re-scan the scan root folder">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <Path Classes="ico" Data="{StaticResource IconRefresh}" />
+                <TextBlock Text="Refresh" VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+            <Button Grid.Column="3" Classes="primary" Command="{Binding UpdateAllCommand}" Margin="8,0,0,0" IsEnabled="{Binding !IsBusy}" ToolTip.Tip="Pull every clean repository that is behind">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <Path Classes="ico" Data="{StaticResource IconDownload}" />
+                <TextBlock Text="Update All" VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+            <Button Grid.Column="4" Classes="danger" Content="Cancel" Command="{Binding CancelOperationCommand}"
+                    Margin="8,0,0,0" IsVisible="{Binding IsBusy}" ToolTip.Tip="Cancel the running git operation" />
+          </Grid>
+
+          <TextBlock Grid.Row="1" Text="{Binding StatusSummary}" Classes="muted" Margin="2,8,0,0" />
+
+          <!-- Daftar repo -->
+          <ListBox Grid.Row="2" ItemsSource="{Binding Repos}" SelectedItem="{Binding SelectedRepo}" Margin="0,8,0,0">
+            <ListBox.ItemTemplate>
+              <DataTemplate x:DataType="m:RepoInfo">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                  <StackPanel Spacing="2" Margin="4,2">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                      <TextBlock Text="{Binding Name}" FontWeight="Bold" VerticalAlignment="Center" />
+                      <Ellipse Width="10" Height="10" VerticalAlignment="Center"
+                               Fill="{Binding StatusKind, Converter={StaticResource StatusKindToBrush}}" />
+                      <TextBlock Text="{Binding StatusText}" Classes="muted" VerticalAlignment="Center" />
+                    </StackPanel>
+                    <TextBlock Text="{Binding RemoteUrl}" Classes="muted" FontSize="12" TextTrimming="CharacterEllipsis" />
+                    <Grid ColumnDefinitions="Auto,Auto,Auto,*" ColumnSpacing="8">
+                      <TextBlock Grid.Column="0" Text="{Binding Branch}" FontSize="12" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center" />
+                      <TextBlock Grid.Column="1" Text="{Binding LastCommitHash}" MinWidth="64" FontSize="12" Classes="muted" VerticalAlignment="Center" />
+                      <TextBlock Grid.Column="2" Text="{Binding LastCommitDate}" FontSize="12" Classes="muted" VerticalAlignment="Center" />
+                      <TextBlock Grid.Column="3" Text="{Binding LastCommitMessage}" FontSize="12" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                    </Grid>
+                  </StackPanel>
+                  <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                    <Button Content="Pull"
+                            IsEnabled="{Binding !$parent[Window].((vm:MainViewModel)DataContext).IsBusy}"
+                            Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).PullCommand}"
+                            CommandParameter="{Binding}" ToolTip.Tip="Pull the latest changes" />
+                    <Button Content="Open Folder"
+                            Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).OpenFolderCommand}"
+                            CommandParameter="{Binding}" ToolTip.Tip="Open the repo folder in Explorer" />
+                    <Button Content="Copy URL"
+                            Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).CopyRemoteUrlCommand}"
+                            CommandParameter="{Binding}" ToolTip.Tip="Copy the remote URL" />
+                  </StackPanel>
+                </Grid>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+
+          <!-- Panel Clone -->
+          <Border Grid.Row="3" Classes="card" Margin="0,8,0,0">
+            <StackPanel Spacing="8">
+              <TextBlock Text="Clone repository" Classes="h2" />
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBox Grid.Column="0" Text="{Binding CloneUrl}" PlaceholderText="Paste repository URL, e.g. https://github.com/user/repo.git">
+                  <TextBox.KeyBindings>
+                    <KeyBinding Gesture="Enter" Command="{Binding CloneCommand}" />
+                  </TextBox.KeyBindings>
+                </TextBox>
+                <Button Grid.Column="1" Classes="primary" Command="{Binding CloneCommand}" Margin="8,0,0,0" IsEnabled="{Binding !IsBusy}">
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <Path Classes="ico" Data="{StaticResource IconDownload}" />
+                    <TextBlock Text="Clone" VerticalAlignment="Center" />
+                  </StackPanel>
+                </Button>
+              </Grid>
+              <Grid ColumnDefinitions="*,*,Auto">
+                <TextBox Grid.Column="0" Text="{Binding CloneFolderName}" PlaceholderText="Folder name" Margin="0,0,8,0">
+                  <TextBox.KeyBindings>
+                    <KeyBinding Gesture="Enter" Command="{Binding CloneCommand}" />
+                  </TextBox.KeyBindings>
+                </TextBox>
+                <TextBox Grid.Column="1" Text="{Binding CloneDestination}" IsReadOnly="True" PlaceholderText="Destination folder" Margin="0,0,8,0" />
+                <Button Grid.Column="2" Command="{Binding BrowseCloneDestinationCommand}" IsEnabled="{Binding !IsBusy}" ToolTip.Tip="Pick the clone destination folder">
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <Path Classes="ico" Data="{StaticResource IconFolder}" />
+                    <TextBlock Text="Browse Destination" VerticalAlignment="Center" />
+                  </StackPanel>
+                </Button>
+              </Grid>
+              <StackPanel Orientation="Horizontal" Spacing="16">
+                <CheckBox Content="--depth 1 (recommended for large repos — full clone of tabler-icons is &gt;1 GB)" IsChecked="{Binding Depth1}" />
+                <CheckBox Content="--single-branch" IsChecked="{Binding SingleBranch}" />
+              </StackPanel>
+              <StackPanel Spacing="4" IsVisible="{Binding IsCloning}" Margin="0,2,0,0">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                  <TextBlock Grid.Column="0" Text="{Binding CloneProgressText}" Classes="muted" FontSize="12" TextTrimming="CharacterEllipsis" />
+                  <TextBlock Grid.Column="1" Text="{Binding CloneProgressPercentText}" Classes="accent" FontSize="12" FontWeight="SemiBold" />
+                </Grid>
+                <ProgressBar Minimum="0" Maximum="100"
+                             Value="{Binding CloneProgressValue}"
+                             IsIndeterminate="{Binding IsCloneProgressIndeterminate}" />
+              </StackPanel>
+            </StackPanel>
+          </Border>
+        </Grid>
+
+        <!-- Halaman Logs -->
+        <Grid Name="LogsPanel" RowDefinitions="Auto,*" IsVisible="{Binding IsLogsTab}">
+          <Grid Grid.Row="0" ColumnDefinitions="*,Auto,Auto" Margin="0,0,0,8">
+            <TextBlock Grid.Column="0" Text="Activity Logs" Classes="h2" VerticalAlignment="Center" />
+            <Button Grid.Column="1" Content="Copy Logs" Command="{Binding CopyLogsCommand}" Margin="8,0,0,0"
+                    ToolTip.Tip="Copy all log lines to the clipboard" />
+            <Button Grid.Column="2" Content="Clear" Command="{Binding ClearLogsCommand}" Margin="8,0,0,0"
+                    ToolTip.Tip="Clear the log output" />
+          </Grid>
+          <TextBox Name="LogBox" Grid.Row="1" Text="{Binding LogText}" IsReadOnly="True"
+                   AcceptsReturn="True" TextWrapping="Wrap"
+                   VerticalContentAlignment="Top"
+                   FontSize="12" ScrollViewer.VerticalScrollBarVisibility="Auto" />
+        </Grid>
+
+        <!-- Halaman Settings -->
+        <ScrollViewer IsVisible="{Binding IsSettingsTab}">
+          <Border Classes="card" MaxWidth="680" HorizontalAlignment="Left" VerticalAlignment="Top">
+            <StackPanel Spacing="10">
+              <TextBlock Text="Settings" Classes="h1" />
+              <TextBlock Text="Saved to settings.json next to WideGit.exe, so the app stays portable." Classes="muted" TextWrapping="Wrap" />
+
+              <TextBlock Text="Scan root folder" Classes="muted" Margin="0,4,0,0" />
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBox Grid.Column="0" Text="{Binding ScanRoot}" PlaceholderText="e.g. C:\repos" />
+                <Button Grid.Column="1" Command="{Binding BrowseScanRootCommand}" Margin="8,0,0,0" IsEnabled="{Binding !IsBusy}" ToolTip.Tip="Pick the scan root folder">
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <Path Classes="ico" Data="{StaticResource IconFolder}" />
+                    <TextBlock Text="Browse" VerticalAlignment="Center" />
+                  </StackPanel>
+                </Button>
+              </Grid>
+
+              <TextBlock Text="Git executable" Classes="muted" Margin="0,4,0,0" />
+              <TextBox Text="{Binding GitExePath}" PlaceholderText="git, or the full path to git.exe" />
+
+              <CheckBox Content="Clone with --depth 1 by default" IsChecked="{Binding Depth1}" Margin="0,4,0,0" />
+              <CheckBox Content="Clone with --single-branch by default" IsChecked="{Binding SingleBranch}" />
+
+              <Button Classes="primary" Content="Save Settings" Command="{Binding SaveSettingsCommand}"
+                      HorizontalAlignment="Left" Margin="0,6,0,0" IsEnabled="{Binding !IsBusy}" />
+            </StackPanel>
+          </Border>
+        </ScrollViewer>
+
+      </Grid>
+    </Grid>
+
+    <!-- Toast di pojok kanan bawah (tembus klik agar tidak menghalangi tombol di bawahnya) -->
+    <Border Classes="toast" Classes.error="{Binding ToastIsError}" IsVisible="{Binding IsToastVisible}"
+            IsHitTestVisible="False"
+            HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,16,16" MaxWidth="420">
+      <TextBlock Text="{Binding ToastMessage}" TextWrapping="Wrap" Foreground="#e6e9ef" />
+    </Border>
+
+    <!-- Grip resize 4 sisi + 4 sudut untuk jendela frameless (otomatis disembunyikan saat Maximized) -->
+    <Grid Name="ResizeGrips">
+      <Border Name="ResizeTop" Height="3" Margin="6,0" VerticalAlignment="Top" Background="Transparent" Cursor="SizeNorthSouth" />
+      <Border Name="ResizeBottom" Height="5" Margin="8,0" VerticalAlignment="Bottom" Background="Transparent" Cursor="SizeNorthSouth" />
+      <Border Name="ResizeLeft" Width="5" Margin="0,8" HorizontalAlignment="Left" Background="Transparent" Cursor="SizeWestEast" />
+      <Border Name="ResizeRight" Width="5" Margin="0,8" HorizontalAlignment="Right" Background="Transparent" Cursor="SizeWestEast" />
+      <Border Name="ResizeTopLeft" Width="8" Height="8" HorizontalAlignment="Left" VerticalAlignment="Top" Background="Transparent" Cursor="TopLeftCorner" />
+      <Border Name="ResizeTopRight" Width="5" Height="5" HorizontalAlignment="Right" VerticalAlignment="Top" Background="Transparent" Cursor="TopRightCorner" />
+      <Border Name="ResizeBottomLeft" Width="8" Height="8" HorizontalAlignment="Left" VerticalAlignment="Bottom" Background="Transparent" Cursor="BottomLeftCorner" />
+      <Border Name="ResizeBottomRight" Width="8" Height="8" HorizontalAlignment="Right" VerticalAlignment="Bottom" Background="Transparent" Cursor="BottomRightCorner" />
+    </Grid>
+  </Grid>
+</Window>
