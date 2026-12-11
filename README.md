@@ -1,103 +1,189 @@
-# WideGit
+<div align="center">
 
-Portable Windows Git clone/pull manager — clone, scan local repos, pull
-and update all from one window, no install, no PowerShell.
+<img src="Assets/app-icon.png" alt="WideGit Logo" width="96" height="96" />
 
-- **Portable single exe** — Avalonia .NET 10, win-x64, self-contained.
-  No install, no WebView2. Config lives in `settings.json` next to the exe.
-- **One Dark (zed.dev) style** with IoskeleyMono, frameless custom header
-  with inline navigation tabs, drawn vector window buttons, animated buttons,
-  and in-app toasts.
+<h1>WideGit (v0.1.5)</h1>
 
-## Features
+<p><strong>Native Portable Windows Git Clone &amp; Pull Manager</strong><br />
+Built with <strong>.NET 10</strong> + <strong>Avalonia UI 12</strong> &middot; Zero Edge / WebView2 Overhead &middot; Styled with One Dark (zed.dev) UI &amp; Ioskeley Mono</p>
 
-- **Clone with live progress** — Paste a repo URL and clone it into the
-  chosen destination folder with a real-time progress bar and status
-  indicator (`git clone --progress`). `--depth 1` and `--single-branch`
-  are on by default so big repos stay small, and cancelling a clone
-  automatically cleans up the partial folder.
-- **Local repo list** — All Git repos found under the scan root (including
-  worktrees/submodules), each with its current branch, last commit hash,
-  date, message, and status (clean / dirty / behind / ahead / diverged /
-  detached HEAD / error).
-- **Auto-scan & auto-save scan root** — Choosing a scan root via **Browse**
-  automatically scans and fetches repositories, and typing a valid scan root
-  in the toolbar and pressing **Refresh** / `Enter` saves it to `settings.json`
-  and keeps the clone destination in sync.
-- **Pull per repo** — Pull one repo (`git pull --ff-only`) with a single click.
-- **Update All** — Fetches the latest remote status first, then pulls every
-  clean repository that is behind upstream, one after another, with a
-  **Cancel** button to stop long operations safely.
-- **Refresh** — Re-scan the scan root and `git fetch --prune` each repo in
-  parallel so the branch, last commit, and status stay up to date.
-- **Open folder** — Open a repo in File Explorer.
-- **Copy remote URL** — Copy a repo's remote URL to the clipboard.
-- **Activity Logs** — Dedicated **Logs** tab with full-height output,
-  **Copy Logs**, and **Clear** actions.
-- **Settings & window restore** — Scan root, clone options, git path, and
-  window size/position/maximized state are saved to `settings.json` next
-  to the exe.
-- **In-app toasts** — Success and error messages appear inside the app,
-  never as browser dialogs.
+<!-- Paste GitHub Release / Shields.io badge block here -->
+<p>
+  <a href="https://github.com/aozora-kenzu/WideGit/releases">
+    <img src="https://img.shields.io/github/v/release/aozora-kenzu/WideGit?style=for-the-badge&color=3b82f6&label=Release" alt="Latest Release" />
+  </a>
+  <img src="https://img.shields.io/badge/Platform-Windows%2010%2F11%20x64-0078D6?style=for-the-badge&logo=windows&logoColor=white" alt="Windows 10/11 x64" />
+  <img src="https://img.shields.io/badge/.NET-10.0-512BD4?style=for-the-badge&logo=dotnet&logoColor=white" alt=".NET 10" />
+  <img src="https://img.shields.io/badge/Avalonia%20UI-12.2-8B44AC?style=for-the-badge" alt="Avalonia UI 12" />
+  <a href="LICENSE">
+    <img src="https://img.shields.io/github/license/aozora-kenzu/WideGit?style=for-the-badge&color=10b981&label=License" alt="MIT License" />
+  </a>
+  <a href="https://github.com/aozora-kenzu/WideGit/releases">
+    <img src="https://img.shields.io/github/downloads/aozora-kenzu/WideGit/total?style=for-the-badge&color=f59e0b&label=Downloads" alt="GitHub Downloads" />
+  </a>
+</p>
 
-## Quick Start
+<br />
 
-1. Run `WideGit.exe` — no install, the exe is portable.
-2. Click **Browse** (or open **Settings**) and pick the scan root folder
-   where your Git repos live; WideGit automatically scans it.
-3. Clone a repo: paste its URL into the Clone box and click **Clone**.
-4. Click **Update All** to fetch and pull every clean repo that is behind upstream.
+<img src="docs/screenshots/repositories.png" alt="WideGit Main Workspace" width="900" />
 
-## Build & Test
+</div>
 
-Requires .NET 10 SDK.
+---
+
+## Overview
+
+**WideGit** is a fast, single-file portable Windows desktop utility designed for developers who manage multiple local Git repositories and want one clean window to clone, inspect, pull, and batch-update everything—without installers, PowerShell scripts, registry clutter, or WebView2 overhead.
+
+Built natively on **.NET 10** and **Avalonia UI 12**, WideGit pairs a frameless One Dark (`zed.dev`) interface and **Ioskeley Mono** typography with safe, non-interactive `git` CLI execution, per-process `safe.directory` portability, and automatic sibling `PortableGit` detection.
+
+---
+
+## Screenshots
+
+|                   Activity Logs (`Logs`)                    |                   Portable Settings (`Settings`)                    |
+| :---------------------------------------------------------: | :-----------------------------------------------------------------: |
+| <img src="docs/screenshots/logs.png" alt="Activity Logs" /> | <img src="docs/screenshots/settings.png" alt="Portable Settings" /> |
+
+---
+
+## Highlights
+
+- **One Dark (zed.dev) Workspace & Ioskeley Mono Typography**
+  Frameless custom title bar with inline `Repositories`, `Logs`, and `Settings` tabs, crisp vector window controls, smooth button transitions, non-blocking in-app toasts, single-instance activation, and persistent window geometry + maximized state restoration across multi-monitor setups.
+- **Clone with Live Progress & Safe Cancellation**
+  Paste any HTTPS or SSH repository URL to auto-suggest a sanitized folder name, monitor real-time `git clone --progress` stages and transfer percentages, keep large repositories compact with `--depth 1` and `--single-branch` enabled by default, and automatically clean up partial destination folders (including read-only `.git` objects) when cancelled.
+- **Parallel Repository Scanner & Worktree Support**
+  Scans your chosen root folder (including `.git` worktrees, submodules, and non-`origin` remotes), runs `git fetch --prune` up to 4 repositories in parallel, and consolidates status checks via `git status --porcelain=v2 --branch` with full UTF-8 commit message rendering.
+- **Smart `Update All` & One-Click Repo Actions**
+  **Update All** refreshes remote status first so `Behind` counts are never stale, then fast-forward pulls (`git pull --ff-only`) every eligible clean repository sequentially. Untracked local helper files never mark a repository as `Dirty` or block pulls. Each row also provides instant **Pull**, **Open Folder**, and **Copy URL** actions.
+- **100% Portable & Host-Safe Git Execution**
+  Injects `safe.directory=*` per child `git` process via `GIT_CONFIG_*` environment variables—so repositories on external drives or owned by different Windows user SIDs work immediately without modifying the host PC's `~/.gitconfig`. Automatically detects a sibling `PortableGit\` or `git\` folder next to `WideGit.exe` before falling back to `PATH`.
+- **Hardened Process & Path Safety**
+  Uses `ProcessStartInfo.ArgumentList` with `--` separators, prevents interactive credential hangs (`GIT_TERMINAL_PROMPT=0`, `GCM_INTERACTIVE=never`, closed `stdin`), validates Windows folder names (blocking path traversal, trailing dots, and reserved device names like `CON`/`NUL`/`COM1`), and terminates active `git` process trees synchronously on cancel or window close.
+- **Dedicated Activity Logs & Atomic Portable Config**
+  Full-height `Logs` tab with auto-scroll, **Copy Logs**, **Clear**, and deduplicated clone error reporting. All preferences are saved atomically to `settings.json` right next to `WideGit.exe`.
+
+---
+
+## Repository Status Reference
+
+| Status                         | Meaning                                                                                                  | Pull / `Update All` Behavior                               |
+| :----------------------------- | :------------------------------------------------------------------------------------------------------- | :--------------------------------------------------------- |
+| **Clean**                      | Working tree is clean and up to date with upstream (`Clean (no upstream)` if no tracking branch is set). | Skipped during `Update All` (already up to date).          |
+| **Behind `N`**                 | Local branch is clean and `N` commits behind upstream.                                                   | Pulled automatically via `git pull --ff-only`.             |
+| **Ahead `N`**                  | Local branch has `N` unpushed commits and is not behind upstream.                                        | Skipped during `Update All`.                               |
+| **Dirty**                      | Tracked files have uncommitted changes (untracked files are ignored).                                    | Skipped safely to avoid overwriting local work.            |
+| **Diverged (`+A/-B`)**         | Branch has both local unpushed commits and unseen remote commits.                                        | Skipped safely (requires manual merge/rebase).             |
+| **Detached HEAD**              | Repository is checked out to a commit/tag rather than a branch.                                          | Skipped safely.                                            |
+| **No remote** / **No commits** | Repository has no configured remote or no commits yet.                                                   | Skipped safely.                                            |
+| **Error**                      | `git status` failed (e.g., corrupted repo or invalid `git.exe`).                                         | Skipped safely; exact error is shown in status & **Logs**. |
+
+---
+
+## Portable Setup & Directory Layout
+
+Download either the standalone `WideGit.exe` or the portable `WideGit-v0.1.5-win-x64-portable.zip` archive from the GitHub Releases page (verified via `SHA256SUMS.txt`) and place `WideGit.exe` in any writable folder (e.g., `D:\Tools\WideGit\`).
+
+```text
+WideGit/
+├── WideGit.exe                  # Self-contained .NET 10 single-file executable
+├── settings.json                # Created automatically next to the exe on first run
+└── PortableGit/                 # (Optional) Drop PortableGit here for zero-install Git CLI
+    └── cmd/
+        └── git.exe              # Auto-detected before system PATH
+```
+
+### Quick Start
+
+1. Run `WideGit.exe` — no installation required.
+2. Click **Browse** (or type a folder path and press `Enter` / **Refresh**) to select your scan root folder; WideGit automatically scans, fetches, and saves it to `settings.json`.
+3. Paste any repository URL into **Clone repository** and click **Clone** to clone with live progress.
+4. Click **Update All** to fetch the latest remote status and pull every clean repository that is behind upstream.
+
+### Settings (`settings.json`)
+
+| Setting                                                                    | Default | Description                                                                                                                                                  |
+| :------------------------------------------------------------------------- | :------ | :----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ScanRoot`                                                                 | `""`    | Root directory scanned for local Git repositories.                                                                                                           |
+| `Depth1`                                                                   | `true`  | Clone with `--depth 1` (shallow clone; keeps large repos like `tabler-icons` small).                                                                         |
+| `SingleBranch`                                                             | `true`  | Clone with `--single-branch`.                                                                                                                                |
+| `GitExePath`                                                               | `"git"` | Path to `git.exe` (`"git"` auto-detects sibling `PortableGit`/`git` folders first, then falls back to `PATH`; relative paths next to the exe are supported). |
+| `WindowWidth` / `WindowHeight` / `WindowX` / `WindowY` / `WindowMaximized` | auto    | Last window size, screen-validated position, and maximized state restored on next launch.                                                                    |
+
+---
+
+## Build, Test & Publish from Source
+
+### Prerequisites
+
+- Windows 10 / 11 (x64)
+- .NET 10 SDK
+- Git CLI on `PATH` (or a sibling `PortableGit\` folder)
+
+### Quick Build (`build.bat`)
+
+Builds in Release mode and publishes a self-contained portable single-file executable to `dist\WideGit.exe`:
 
 ```bat
 build.bat
 ```
 
-Output: `dist\WideGit.exe` (portable single file). Copy the exe
-anywhere; `settings.json` is created next to it on first run.
+### Manual Commands
 
-Run unit tests:
-
-```bat
-dotnet test WideGit.Tests\WideGit.Tests.csproj -c Release
+```powershell
+dotnet test WideGit.Tests\WideGit.Tests.csproj -c Release --nologo
+dotnet build WideGit.csproj -c Release --nologo
+dotnet publish WideGit.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o dist --nologo
 ```
 
-## CI & Releases
+### CI & Automated Releases
 
-- **CI (`.github/workflows/ci.yml`)** — Builds Release, runs `WideGit.Tests`,
-  and verifies the single-file `win-x64` portable publish on every push and PR.
-- **Release (`.github/workflows/release.yml`)** — Pushing a version tag
-  (e.g. `v0.1.4`) runs tests, builds the portable `WideGit.exe` and zip archive
-  with `SHA256SUMS.txt`, and publishes a GitHub Release with notes synced
-  automatically from `CHANGELOG.md`.
+- **CI (`.github/workflows/ci.yml`)** — Restores, builds Release (`TreatWarningsAsErrors=true`), runs the `WideGit.Tests` suite, publishes the single-file `win-x64` portable binary, and uploads `WideGit.exe` as a workflow artifact on every push and pull request.
+- **Release (`.github/workflows/release.yml`)** — Triggered on pushing a `v*` tag (e.g., `v0.1.5`) or via `workflow_dispatch`; runs unit tests, extracts the matching version's release notes directly from `CHANGELOG.md`, packages `WideGit-<tag>-win-x64-portable.zip` + standalone `WideGit.exe` + `SHA256SUMS.txt`, and publishes the GitHub Release automatically.
 
-## Settings
+---
 
-| Setting | Default | Description |
-| --- | --- | --- |
-| `ScanRoot` | (empty) | Folder scanned for local Git repos. |
-| `Depth1` | `true` | Clone with `--depth 1` (shallow clone). |
-| `SingleBranch` | `true` | Clone with `--single-branch`. |
-| `GitExePath` | `git` | Path to the git executable (`git` = auto-detects sibling `PortableGit`/`git` folder next to `WideGit.exe`, then falls back to `PATH`; relative paths next to the exe are also supported). |
-| `WindowWidth` / `WindowHeight` / `WindowX` / `WindowY` / `WindowMaximized` | auto | Last window size, position, and maximized state restored on next launch. |
+## Solution Architecture
 
-## Notes
+```text
+WideGit/
+├── build.bat                    # One-click Release build & portable single-file publish wrapper
+├── WideGit.csproj               # .NET 10 + Avalonia 12.2 single-file win-x64 project
+├── Program.cs                   # Single-instance mutex & Win32 window activation
+├── App.axaml(.cs)               # One Dark resource palette, theme overrides & startup bootstrap
+├── Assets/                      # App icon (.ico/.png) & bundled Ioskeley Mono fonts
+├── docs/screenshots/            # Application workspace screenshots for documentation
+├── Models/
+│   ├── RepoInfo.cs              # Observable repository model & RepoStatus enum
+│   └── WideGitSettings.cs       # Portable settings.json schema
+├── Services/
+│   ├── GitService.cs            # Hardened git CLI runner, parallel scanner, porcelain v2 & progress parsers, PortableGit & safe.directory resolver
+│   ├── SettingsService.cs       # Atomic settings.json persistence next to executable
+│   ├── FolderPicker.cs          # Native Win32 IFileDialog folder picker (no WinForms)
+│   └── ClipboardService.cs      # Win32 Unicode clipboard helper with retry & leak protection
+├── ViewModels/
+│   └── MainViewModel.cs         # MVVM commands, scan/clone/pull orchestration, logs & toasts
+├── Views/
+│   ├── MainWindow.axaml(.cs)    # Frameless header, Repositories/Logs/Settings views, resize grips & window state persistence
+│   └── Converters.cs            # RepoStatus -> One Dark status dot brush converter
+├── Styles/
+│   ├── Theme.axaml              # One Dark control templates, animations & dark hover overrides
+│   └── Icons.axaml              # Tabler outline & window control StreamGeometry icons
+├── WideGit.Tests/               # Offline xUnit verification suite (36 tests)
+└── .github/workflows/           # Automated CI (ci.yml) & Changelog-synced Release (release.yml)
+```
 
-- WideGit uses the git CLI — it works with Git on `PATH`, a custom path in
-  `GitExePath`, or a fully self-contained sibling `PortableGit\` / `git\`
-  folder placed next to `WideGit.exe` (zero install on the host PC).
-- WideGit injects `safe.directory=*` per child `git` process via
-  `GIT_CONFIG_*` environment variables, so repos on external drives or
-  created under another Windows user/SID work portably without modifying
-  the host PC's global `~/.gitconfig`.
-- Dirty repos (uncommitted changes to tracked files) are not pulled —
-  commit or stash first, then pull. Untracked local files do not block pull.
-- A full clone of a large repo can be over 1 GB (e.g. tabler-icons),
-  which is why `--depth 1` is on by default.
+---
+
+## Support & Links
+
+- **Developer:** AKZ Team (`aozora@botsec.dev`)
+- **Repository:** `aozora-kenzu/WideGit`
+- **Changelog:** [CHANGELOG.md](CHANGELOG.md)
+
+---
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+This project is licensed under the **MIT License** — see the [LICENSE](LICENSE) file for full details.
