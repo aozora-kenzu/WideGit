@@ -7,20 +7,25 @@
 <p><strong>Native Portable Windows Git Clone &amp; Pull Manager</strong><br />
 Built with <strong>.NET 10</strong> + <strong>Avalonia UI 12</strong> &middot; Zero Edge / WebView2 Overhead &middot; Styled with One Dark (zed.dev) UI &amp; Ioskeley Mono</p>
 
-<!-- Paste GitHub Release / Shields.io badge block here -->
 <p>
-  <a href="https://github.com/aozora-kenzu/WideGit/releases">
-    <img src="https://img.shields.io/github/v/release/aozora-kenzu/WideGit?style=for-the-badge&color=3b82f6&label=Release" alt="Latest Release" />
-  </a>
-  <img src="https://img.shields.io/badge/Platform-Windows%2010%2F11%20x64-0078D6?style=for-the-badge&logo=windows&logoColor=white" alt="Windows 10/11 x64" />
-  <img src="https://img.shields.io/badge/.NET-10.0-512BD4?style=for-the-badge&logo=dotnet&logoColor=white" alt=".NET 10" />
-  <img src="https://img.shields.io/badge/Avalonia%20UI-12.2-8B44AC?style=for-the-badge" alt="Avalonia UI 12" />
-  <a href="LICENSE">
-    <img src="https://img.shields.io/github/license/aozora-kenzu/WideGit?style=for-the-badge&color=10b981&label=License" alt="MIT License" />
-  </a>
-  <a href="https://github.com/aozora-kenzu/WideGit/releases">
-    <img src="https://img.shields.io/github/downloads/aozora-kenzu/WideGit/total?style=for-the-badge&color=f59e0b&label=Downloads" alt="GitHub Downloads" />
-  </a>
+  <a href="https://github.com/aozora-kenzu/WideGit/actions/workflows/ci.yml"><img src="https://badges.botsec.dev/github/actions/workflow/status/aozora-kenzu/WideGit/ci.yml?logo=githubactions&amp;logoColor=white" alt="CI" /></a>
+  <a href="https://github.com/aozora-kenzu/WideGit/actions/workflows/release.yml"><img src="https://badges.botsec.dev/github/actions/workflow/status/aozora-kenzu/WideGit/release.yml?logo=githubactions&amp;label=release&amp;logoColor=white" alt="Release build" /></a>
+  <a href="https://github.com/aozora-kenzu/WideGit/releases"><img src="https://badges.botsec.dev/github/v/release/aozora-kenzu/WideGit?logo=github&amp;logoColor=white" alt="Release" /></a>
+  <a href="https://github.com/aozora-kenzu/WideGit/commits/main"><img src="https://badges.botsec.dev/github/last-commit/aozora-kenzu/WideGit?logo=github&amp;logoColor=white" alt="Last commit" /></a>
+</p>
+
+<p>
+  <a href="LICENSE"><img src="https://badges.botsec.dev/github/license/aozora-kenzu/WideGit?logo=github&amp;logoColor=white" alt="License" /></a>
+  <a href="https://github.com/aozora-kenzu/WideGit/releases"><img src="https://badges.botsec.dev/github/downloads/aozora-kenzu/WideGit/total?logo=github&amp;logoColor=white" alt="Total downloads" /></a>
+  <img src="https://badges.botsec.dev/badge/Windows-10%2F11-0078D4" alt="Windows 10/11" />
+  <img src="https://badges.botsec.dev/badge/.NET-10-512BD4?logo=dotnet&amp;logoColor=white" alt=".NET 10" />
+  <img src="https://badges.botsec.dev/badge/Avalonia-12.2-3fb950?logo=avaloniaui&amp;logoColor=white" alt="Avalonia 12.2" />
+</p>
+
+<p>
+  <a href="https://t.me/AozoraKZ"><img src="https://badges.botsec.dev/badge/Telegram-2CA5E0?logo=telegram&amp;logoColor=white" alt="Telegram" /></a>
+  <a href="mailto:aozora@botsec.dev"><img src="https://badges.botsec.dev/badge/Email-D14836?logo=gmail&amp;logoColor=white" alt="Email" /></a>
+  <a href="https://botsec.dev"><img src="https://badges.botsec.dev/badge/Website-58a6ff?logo=googlechrome&amp;logoColor=white" alt="Website" /></a>
 </p>
 
 <br />
