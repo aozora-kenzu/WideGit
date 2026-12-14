@@ -183,9 +183,12 @@ WideGit/
 
 ## Support & Links
 
-- **Developer:** AKZ Team (`aozora@botsec.dev`)
-- **Repository:** `aozora-kenzu/WideGit`
-- **Changelog:** [CHANGELOG.md](CHANGELOG.md)
+- **Developer:** Aozora Kenzu
+- **Organization:** AKZ Team
+- **Email:** [aozora@botsec.dev](mailto:aozora@botsec.dev)
+- **Website:** [https://botsec.dev](https://botsec.dev)
+- **Telegram:** [@AozoraKZ](https://t.me/AozoraKZ)
+- **Repository:** [aozora-kenzu/WideGit](https://github.com/aozora-kenzu/WideGit)
 
 ---
 
