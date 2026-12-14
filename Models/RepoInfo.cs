@@ -65,4 +65,7 @@ public partial class RepoInfo : ObservableObject
 
     [ObservableProperty]
     private bool _hasCommits;
+
+    [ObservableProperty]
+    private bool _isUntrusted;
 }

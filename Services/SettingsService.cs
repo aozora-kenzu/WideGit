@@ -27,6 +27,7 @@ public static class SettingsService
                 var loaded = JsonSerializer.Deserialize<WideGitSettings>(json);
                 if (loaded is not null)
                 {
+                    loaded.TrustedDirectories ??= new List<string>();
                     return loaded;
                 }
             }

@@ -11,6 +11,8 @@ public sealed class WideGitSettings
 
     public string GitExePath { get; set; } = "git";
 
+    public List<string> TrustedDirectories { get; set; } = new();
+
     public double? WindowWidth { get; set; }
 
     public double? WindowHeight { get; set; }

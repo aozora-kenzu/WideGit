@@ -65,6 +65,9 @@ public partial class MainViewModel : ObservableObject
 
     // --- Settings ---
     [ObservableProperty] private string _gitExePath = "git";
+    [ObservableProperty] private ObservableCollection<string> _trustedDirectories = new();
+
+    public bool HasTrustedDirectories => TrustedDirectories.Count > 0;
 
     // --- Log & toast ---
     [ObservableProperty] private string _logText = string.Empty;
@@ -78,10 +81,13 @@ public partial class MainViewModel : ObservableObject
         var version = typeof(MainViewModel).Assembly.GetName().Version;
         AppVersion = version is not null
             ? $"v{version.Major}.{version.Minor}.{version.Build}"
-            : "v0.1.5";
+            : "v0.1.6";
 
         _settings = initialSettings ?? SettingsService.Load();
-        _git = new GitService(_settings.GitExePath);
+        _settings.TrustedDirectories ??= new List<string>();
+        _git = new GitService(_settings.GitExePath, _settings.TrustedDirectories);
+        _settings.TrustedDirectories = _git.GetTrustedDirectories().ToList();
+        SyncTrustedDirectoriesToUi();
 
         ScanRoot = _settings.ScanRoot;
         Depth1 = _settings.Depth1;
@@ -241,7 +247,7 @@ public partial class MainViewModel : ObservableObject
             });
 
             _settings.ScanRoot = root;
-            _ = SettingsService.TrySave(_settings, out _);
+            TrySaveSettingsWithNotification(_settings, "scan root");
         }
 
         try
@@ -815,10 +821,114 @@ public partial class MainViewModel : ObservableObject
             }
 
             _settings.ScanRoot = picked;
-            _ = SettingsService.TrySave(_settings, out _);
+            TrySaveSettingsWithNotification(_settings, "scan root");
 
             AppendLog("Scan root picked: " + picked);
             await Scan();
+        }
+    }
+
+    [RelayCommand]
+    private async Task TrustRepoAsync(RepoInfo? repo)
+    {
+        if (IsBusy)
+        {
+            return;
+        }
+
+        repo ??= SelectedRepo;
+        if (repo is null)
+        {
+            ShowToast("Select a repository first.", true);
+            return;
+        }
+
+        var normalized = GitService.NormalizeSafeDirectoryPath(repo.Path);
+        if (string.IsNullOrEmpty(normalized))
+        {
+            ShowToast("Repository path is invalid.", true);
+            return;
+        }
+
+        _git.AddTrustedDirectory(normalized);
+        _settings.TrustedDirectories = _git.GetTrustedDirectories().ToList();
+        SyncTrustedDirectoriesToUi();
+
+        var saved = TrySaveSettingsWithNotification(_settings, "trusted repository");
+        AppendLog($"Trusted repository in WideGit: {normalized}");
+
+        using var cts = BeginOperation();
+        try
+        {
+            var snapshot = await _git.FetchSnapshotAsync(repo.Path, fetch: true, warning => AppendLog(warning), cts.Token);
+            await Dispatcher.UIThread.InvokeAsync(() =>
+            {
+                GitService.ApplySnapshot(repo, snapshot);
+                UpdateStatusSummary();
+            });
+
+            if (saved)
+            {
+                ShowToast($"Trusted {repo.Name}.");
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            AppendLog($"Refresh cancelled for {repo.Name}.");
+            ShowToast($"Refresh cancelled for {repo.Name}.");
+        }
+        finally
+        {
+            EndOperation(cts);
+        }
+    }
+
+    [RelayCommand]
+    private async Task RemoveTrustedDirectoryAsync(string? directory)
+    {
+        if (IsBusy || string.IsNullOrWhiteSpace(directory))
+        {
+            return;
+        }
+
+        if (!_git.RemoveTrustedDirectory(directory))
+        {
+            return;
+        }
+
+        _settings.TrustedDirectories = _git.GetTrustedDirectories().ToList();
+        SyncTrustedDirectoriesToUi();
+
+        var saved = TrySaveSettingsWithNotification(_settings, "trusted repository removal");
+        AppendLog($"Removed trusted repository: {directory}");
+
+        var matchingRepo = Repos.FirstOrDefault(r =>
+            string.Equals(GitService.NormalizeSafeDirectoryPath(r.Path), directory, StringComparison.OrdinalIgnoreCase));
+        if (matchingRepo is not null)
+        {
+            using var cts = BeginOperation();
+            try
+            {
+                var snapshot = await _git.FetchSnapshotAsync(matchingRepo.Path, fetch: false, warning => AppendLog(warning), cts.Token);
+                await Dispatcher.UIThread.InvokeAsync(() =>
+                {
+                    GitService.ApplySnapshot(matchingRepo, snapshot);
+                    UpdateStatusSummary();
+                });
+            }
+            catch (OperationCanceledException)
+            {
+                // Abaikan jika refresh status dibatalkan.
+            }
+            finally
+            {
+                EndOperation(cts);
+            }
+        }
+
+        if (saved)
+        {
+            ShowToast("Trusted repository removed.");
         }
     }
 
@@ -855,6 +965,7 @@ public partial class MainViewModel : ObservableObject
             Depth1 = Depth1,
             SingleBranch = SingleBranch,
             GitExePath = string.IsNullOrWhiteSpace(GitExePath) ? "git" : GitExePath.Trim(),
+            TrustedDirectories = _git.GetTrustedDirectories().ToList(),
             WindowWidth = _settings.WindowWidth,
             WindowHeight = _settings.WindowHeight,
             WindowX = _settings.WindowX,
@@ -862,15 +973,14 @@ public partial class MainViewModel : ObservableObject
             WindowMaximized = _settings.WindowMaximized,
         };
 
-        if (!SettingsService.TrySave(updated, out var error))
+        if (!TrySaveSettingsWithNotification(updated, "settings"))
         {
-            AppendLog("Failed to save settings: " + error);
-            ShowToast("Failed to save settings: " + error, true);
             return;
         }
 
         _settings = updated;
-        _git = new GitService(_settings.GitExePath);
+        _git = new GitService(_settings.GitExePath, _settings.TrustedDirectories);
+        SyncTrustedDirectoriesToUi();
         ScanRoot = _settings.ScanRoot;
         if (string.IsNullOrWhiteSpace(CloneDestination)
             || string.Equals(CloneDestination.Trim(), previousRoot, StringComparison.OrdinalIgnoreCase))
@@ -881,6 +991,30 @@ public partial class MainViewModel : ObservableObject
         GitExePath = _settings.GitExePath;
         AppendLog("Settings saved to settings.json (next to the exe).");
         ShowToast("Settings saved.");
+    }
+
+    private void SyncTrustedDirectoriesToUi()
+    {
+        TrustedDirectories.Clear();
+        foreach (var dir in _git.GetTrustedDirectories())
+        {
+            TrustedDirectories.Add(dir);
+        }
+
+        OnPropertyChanged(nameof(HasTrustedDirectories));
+    }
+
+    private bool TrySaveSettingsWithNotification(WideGitSettings settings, string context)
+    {
+        if (SettingsService.TrySave(settings, out var error))
+        {
+            return true;
+        }
+
+        var message = $"Failed to save {context}: {error}";
+        AppendLog(message);
+        ShowToast(message, true);
+        return false;
     }
 
     /// <summary>Simpan ukuran, posisi, dan status maximize jendela ke settings.json.</summary>

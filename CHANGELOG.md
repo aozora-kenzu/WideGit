@@ -1,5 +1,13 @@
 # Changelog — WideGit
 
+## [0.1.6] - 2026-12-15
+
+- Security: replaced automatic `safe.directory=*` wildcard injection with an explicit per-repository `TrustedDirectories` allowlist stored portably in `settings.json` (still without modifying `~/.gitconfig`), rejecting wildcards and supporting Windows UNC paths via `%(prefix)/`.
+- Added: explicit **Trust** button on repository rows that fail with Git `dubious ownership`, plus a **Trusted cross-owner repositories** section in **Settings** with **Remove** actions to revoke trust at any time.
+- Fixed: automatic `settings.json` saves when changing or picking `ScanRoot` now log errors and display an error toast if writing fails (e.g., read-only app directory), matching **Save Settings**.
+- Added: unit tests for explicit `safe.directory` path injection, wildcard rejection, UNC formatting, allowlist management, and `dubious ownership` detection (40 tests total).
+- Changed: version 0.1.5 -> 0.1.6.
+
 ## [0.1.5] - 2026-12-11
 
 - Fixed: repositories owned by a different Windows user/SID or drive no longer fail with `fatal: detected dubious ownership` — WideGit now injects `safe.directory=*` per child `git` process via `GIT_CONFIG_*` environment variables without modifying the host machine's global `~/.gitconfig`.

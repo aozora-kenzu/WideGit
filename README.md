@@ -2,7 +2,7 @@
 
 <img src="Assets/app-icon.png" alt="WideGit Logo" width="96" height="96" />
 
-<h1>WideGit (v0.1.5)</h1>
+<h1>WideGit (v0.1.6)</h1>
 
 <p><strong>Native Portable Windows Git Clone &amp; Pull Manager</strong><br />
 Built with <strong>.NET 10</strong> + <strong>Avalonia UI 12</strong> &middot; Zero Edge / WebView2 Overhead &middot; Styled with One Dark (zed.dev) UI &amp; Ioskeley Mono</p>
@@ -63,7 +63,7 @@ Built natively on **.NET 10** and **Avalonia UI 12**, WideGit pairs a frameless 
 - **Smart `Update All` & One-Click Repo Actions**
   **Update All** refreshes remote status first so `Behind` counts are never stale, then fast-forward pulls (`git pull --ff-only`) every eligible clean repository sequentially. Untracked local helper files never mark a repository as `Dirty` or block pulls. Each row also provides instant **Pull**, **Open Folder**, and **Copy URL** actions.
 - **100% Portable & Host-Safe Git Execution**
-  Injects `safe.directory=*` per child `git` process via `GIT_CONFIG_*` environment variables—so repositories on external drives or owned by different Windows user SIDs work immediately without modifying the host PC's `~/.gitconfig`. Automatically detects a sibling `PortableGit\` or `git\` folder next to `WideGit.exe` before falling back to `PATH`.
+  Uses an explicit per-repository `TrustedDirectories` allowlist stored in `settings.json` and injects `safe.directory=<path>` only for repositories you explicitly trust via the row's **Trust** button (never wildcards, never modifying the host PC's `~/.gitconfig`). Automatically detects a sibling `PortableGit\` or `git\` folder next to `WideGit.exe` before falling back to `PATH`.
 - **Hardened Process & Path Safety**
   Uses `ProcessStartInfo.ArgumentList` with `--` separators, prevents interactive credential hangs (`GIT_TERMINAL_PROMPT=0`, `GCM_INTERACTIVE=never`, closed `stdin`), validates Windows folder names (blocking path traversal, trailing dots, and reserved device names like `CON`/`NUL`/`COM1`), and terminates active `git` process trees synchronously on cancel or window close.
 - **Dedicated Activity Logs & Atomic Portable Config**
@@ -82,13 +82,13 @@ Built natively on **.NET 10** and **Avalonia UI 12**, WideGit pairs a frameless 
 | **Diverged (`+A/-B`)**         | Branch has both local unpushed commits and unseen remote commits.                                        | Skipped safely (requires manual merge/rebase).             |
 | **Detached HEAD**              | Repository is checked out to a commit/tag rather than a branch.                                          | Skipped safely.                                            |
 | **No remote** / **No commits** | Repository has no configured remote or no commits yet.                                                   | Skipped safely.                                            |
-| **Error**                      | `git status` failed (e.g., corrupted repo or invalid `git.exe`).                                         | Skipped safely; exact error is shown in status & **Logs**. |
+| **Error**                      | `git status` failed (e.g., dubious ownership, corrupted repo, or invalid `git.exe`).                     | Skipped safely; untrusted cross-owner repos show a **Trust** action, and exact errors are shown in status & **Logs**. |
 
 ---
 
 ## Portable Setup & Directory Layout
 
-Download either the standalone `WideGit.exe` or the portable `WideGit-v0.1.5-win-x64-portable.zip` archive from the GitHub Releases page (verified via `SHA256SUMS.txt`) and place `WideGit.exe` in any writable folder (e.g., `D:\Tools\WideGit\`).
+Download either the standalone `WideGit.exe` or the portable `WideGit-v0.1.6-win-x64-portable.zip` archive from the GitHub Releases page (verified via `SHA256SUMS.txt`) and place `WideGit.exe` in any writable folder (e.g., `D:\Tools\WideGit\`).
 
 ```text
 WideGit/
@@ -114,6 +114,7 @@ WideGit/
 | `Depth1`                                                                   | `true`  | Clone with `--depth 1` (shallow clone; keeps large repos like `tabler-icons` small).                                                                         |
 | `SingleBranch`                                                             | `true`  | Clone with `--single-branch`.                                                                                                                                |
 | `GitExePath`                                                               | `"git"` | Path to `git.exe` (`"git"` auto-detects sibling `PortableGit`/`git` folders first, then falls back to `PATH`; relative paths next to the exe are supported). |
+| `TrustedDirectories`                                                       | `[]`    | Explicit allowlist of cross-owner repository paths trusted in WideGit (injected per-repository as `safe.directory` without touching `~/.gitconfig`).          |
 | `WindowWidth` / `WindowHeight` / `WindowX` / `WindowY` / `WindowMaximized` | auto    | Last window size, screen-validated position, and maximized state restored on next launch.                                                                    |
 
 ---
@@ -145,7 +146,7 @@ dotnet publish WideGit.csproj -c Release -r win-x64 --self-contained true -p:Pub
 ### CI & Automated Releases
 
 - **CI (`.github/workflows/ci.yml`)** — Restores, builds Release (`TreatWarningsAsErrors=true`), runs the `WideGit.Tests` suite, publishes the single-file `win-x64` portable binary, and uploads `WideGit.exe` as a workflow artifact on every push and pull request.
-- **Release (`.github/workflows/release.yml`)** — Triggered on pushing a `v*` tag (e.g., `v0.1.5`) or via `workflow_dispatch`; runs unit tests, extracts the matching version's release notes directly from `CHANGELOG.md`, packages `WideGit-<tag>-win-x64-portable.zip` + standalone `WideGit.exe` + `SHA256SUMS.txt`, and publishes the GitHub Release automatically.
+- **Release (`.github/workflows/release.yml`)** — Triggered on pushing a `v*` tag (e.g., `v0.1.6`) or via `workflow_dispatch`; runs unit tests, extracts the matching version's release notes directly from `CHANGELOG.md`, packages `WideGit-<tag>-win-x64-portable.zip` + standalone `WideGit.exe` + `SHA256SUMS.txt`, and publishes the GitHub Release automatically.
 
 ---
 
@@ -175,7 +176,7 @@ WideGit/
 ├── Styles/
 │   ├── Theme.axaml              # One Dark control templates, animations & dark hover overrides
 │   └── Icons.axaml              # Tabler outline & window control StreamGeometry icons
-├── WideGit.Tests/               # Offline xUnit verification suite (36 tests)
+├── WideGit.Tests/               # Offline xUnit verification suite (40 tests)
 └── .github/workflows/           # Automated CI (ci.yml) & Changelog-synced Release (release.yml)
 ```
 

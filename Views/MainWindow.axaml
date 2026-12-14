@@ -124,7 +124,15 @@
                     </Grid>
                   </StackPanel>
                   <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                    <Button Content="Trust"
+                            Classes="primary"
+                            IsVisible="{Binding IsUntrusted}"
+                            IsEnabled="{Binding !$parent[Window].((vm:MainViewModel)DataContext).IsBusy}"
+                            Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).TrustRepoCommand}"
+                            CommandParameter="{Binding}"
+                            ToolTip.Tip="Trust this cross-owner repository in WideGit (saved to settings.json, not ~/.gitconfig)" />
                     <Button Content="Pull"
+                            IsVisible="{Binding !IsUntrusted}"
                             IsEnabled="{Binding !$parent[Window].((vm:MainViewModel)DataContext).IsBusy}"
                             Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).PullCommand}"
                             CommandParameter="{Binding}" ToolTip.Tip="Pull the latest changes" />
@@ -229,6 +237,38 @@
 
               <Button Classes="primary" Content="Save Settings" Command="{Binding SaveSettingsCommand}"
                       HorizontalAlignment="Left" Margin="0,6,0,0" IsEnabled="{Binding !IsBusy}" />
+
+              <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0" Margin="0,8,0,0" Padding="0,12,0,0">
+                <StackPanel Spacing="8">
+                  <TextBlock Text="Trusted cross-owner repositories" Classes="h2" />
+                  <TextBlock Text="Repositories explicitly trusted in WideGit (injected per-repository as safe.directory without modifying ~/.gitconfig)."
+                             Classes="muted" FontSize="12" TextWrapping="Wrap" />
+                  <TextBlock Text="No trusted repositories yet. If a repository reports dubious ownership, click Trust on its row in Repositories."
+                             Classes="muted" FontSize="12" TextWrapping="Wrap"
+                             IsVisible="{Binding !HasTrustedDirectories}" />
+                  <ItemsControl ItemsSource="{Binding TrustedDirectories}" IsVisible="{Binding HasTrustedDirectories}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="x:String">
+                        <Border Background="{DynamicResource BgBrush}"
+                                BorderBrush="{DynamicResource BorderBrush}"
+                                BorderThickness="1"
+                                CornerRadius="6"
+                                Padding="10,6"
+                                Margin="0,0,0,6">
+                          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                            <TextBlock Grid.Column="0" Text="{Binding}" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                            <Button Grid.Column="1" Content="Remove" Classes="danger" Padding="8,4"
+                                    IsEnabled="{Binding !$parent[Window].((vm:MainViewModel)DataContext).IsBusy}"
+                                    Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).RemoveTrustedDirectoryCommand}"
+                                    CommandParameter="{Binding}"
+                                    ToolTip.Tip="Stop trusting this repository in WideGit" />
+                          </Grid>
+                        </Border>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+              </Border>
             </StackPanel>
           </Border>
         </ScrollViewer>

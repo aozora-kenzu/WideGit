@@ -23,6 +23,8 @@ public sealed partial class GitService
 
     private readonly object _activeProcessesLock = new();
     private readonly HashSet<Process> _activeProcesses = new();
+    private readonly object _trustedDirectoriesLock = new();
+    private readonly HashSet<string> _trustedDirectories = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Hasil satu pemanggilan git CLI.</summary>
     public record GitResult(bool Success, int ExitCode, string Output, string Error);
@@ -44,7 +46,8 @@ public sealed partial class GitService
         int Behind,
         bool IsDirty,
         RepoStatus StatusKind,
-        string StatusText);
+        string StatusText,
+        bool IsUntrusted = false);
 
     /// <summary>Hasil parsing output "git status --porcelain=v2 --branch".</summary>
     public readonly record struct PorcelainStatus(
@@ -70,9 +73,10 @@ public sealed partial class GitService
     public string ResolvedGitExePath => _gitExePath;
 
     /// <summary>Buat service baru; gitExePath boleh "git" (auto-detect PortableGit lokal dulu lalu PATH), path relatif, atau path absolut ke git.exe.</summary>
-    public GitService(string gitExePath)
+    public GitService(string gitExePath, IEnumerable<string>? trustedDirectories = null)
     {
         _gitExePath = ResolveGitExecutable(gitExePath);
+        SetTrustedDirectories(trustedDirectories);
     }
 
     /// <summary>
@@ -116,11 +120,155 @@ public sealed partial class GitService
     }
 
     /// <summary>
-    /// Suntikkan konfigurasi sesi Git "safe.directory=*" lewat environment variable GIT_CONFIG_*
-    /// agar repo lintas user/drive tetap terbaca secara portabel tanpa mengubah ~/.gitconfig PC host.
+    /// Normalisasi path repository untuk pencocokan dan injeksi safe.directory Git.
+    /// Mengembalikan string kosong untuk path kosong, tidak valid, atau wildcard "*".
     /// </summary>
-    public static void ApplySafeDirectoryEnvironment(IDictionary<string, string?> environment)
+    public static string NormalizeSafeDirectoryPath(string? path)
     {
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            return string.Empty;
+        }
+
+        var trimmed = path.Trim();
+        if (trimmed == "*")
+        {
+            return string.Empty;
+        }
+
+        string fullPath;
+        try
+        {
+            fullPath = Path.GetFullPath(trimmed);
+        }
+        catch
+        {
+            return string.Empty;
+        }
+
+        var slashPath = fullPath.Replace('\\', '/');
+        var isUnc = slashPath.StartsWith("//", StringComparison.Ordinal);
+        slashPath = slashPath.TrimEnd('/');
+        if (slashPath.Length == 2 && slashPath[1] == ':')
+        {
+            slashPath += "/";
+        }
+
+        if (isUnc && !slashPath.StartsWith("//", StringComparison.Ordinal))
+        {
+            return string.Empty;
+        }
+
+        return slashPath;
+    }
+
+    /// <summary>Periksa apakah output error git menunjukkan pelanggaran kepemilikan direktori.</summary>
+    public static bool IsDubiousOwnershipError(string? errorText) =>
+        !string.IsNullOrWhiteSpace(errorText)
+        && errorText.Contains("dubious ownership", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Ganti daftar repository lintas pemilik yang dipercaya secara eksplisit.</summary>
+    public void SetTrustedDirectories(IEnumerable<string>? directories)
+    {
+        lock (_trustedDirectoriesLock)
+        {
+            _trustedDirectories.Clear();
+            if (directories is null)
+            {
+                return;
+            }
+
+            foreach (var directory in directories)
+            {
+                var normalized = NormalizeSafeDirectoryPath(directory);
+                if (!string.IsNullOrEmpty(normalized))
+                {
+                    _trustedDirectories.Add(normalized);
+                }
+            }
+        }
+    }
+
+    /// <summary>Tambahkan satu repository ke daftar trusted directories secara eksplisit.</summary>
+    public bool AddTrustedDirectory(string? path)
+    {
+        var normalized = NormalizeSafeDirectoryPath(path);
+        if (string.IsNullOrEmpty(normalized))
+        {
+            return false;
+        }
+
+        lock (_trustedDirectoriesLock)
+        {
+            return _trustedDirectories.Add(normalized);
+        }
+    }
+
+    /// <summary>Hapus satu repository dari daftar trusted directories.</summary>
+    public bool RemoveTrustedDirectory(string? path)
+    {
+        var normalized = NormalizeSafeDirectoryPath(path);
+        if (string.IsNullOrEmpty(normalized))
+        {
+            return false;
+        }
+
+        lock (_trustedDirectoriesLock)
+        {
+            return _trustedDirectories.Remove(normalized);
+        }
+    }
+
+    /// <summary>Periksa apakah path repository termasuk dalam allowlist trusted directories.</summary>
+    public bool IsTrustedDirectory(string? path) =>
+        TryGetTrustedDirectory(path, out _);
+
+    /// <summary>Ambil salinan terurut daftar trusted directories yang aktif.</summary>
+    public IReadOnlyList<string> GetTrustedDirectories()
+    {
+        lock (_trustedDirectoriesLock)
+        {
+            return _trustedDirectories
+                .OrderBy(path => path, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+        }
+    }
+
+    private bool TryGetTrustedDirectory(string? path, out string trustedDirectory)
+    {
+        var normalized = NormalizeSafeDirectoryPath(path);
+        if (string.IsNullOrEmpty(normalized))
+        {
+            trustedDirectory = string.Empty;
+            return false;
+        }
+
+        lock (_trustedDirectoriesLock)
+        {
+            if (_trustedDirectories.Contains(normalized))
+            {
+                trustedDirectory = normalized;
+                return true;
+            }
+        }
+
+        trustedDirectory = string.Empty;
+        return false;
+    }
+
+    /// <summary>
+    /// Suntikkan konfigurasi sesi Git "safe.directory=&lt;path&gt;" lewat environment variable GIT_CONFIG_*
+    /// hanya untuk repository yang dipercaya secara eksplisit (menolak wildcard "*"),
+    /// agar tetap portabel tanpa mengubah ~/.gitconfig PC host.
+    /// </summary>
+    public static bool ApplySafeDirectoryEnvironment(IDictionary<string, string?> environment, string? safeDirectory)
+    {
+        var normalized = NormalizeSafeDirectoryPath(safeDirectory);
+        if (string.IsNullOrEmpty(normalized))
+        {
+            return false;
+        }
+
         var count = 0;
         if (environment.TryGetValue("GIT_CONFIG_COUNT", out var existingCount)
             && int.TryParse(existingCount, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsedCount)
@@ -129,9 +277,15 @@ public sealed partial class GitService
             count = parsedCount;
         }
 
+        // Git for Windows memerlukan awalan "%(prefix)/" untuk UNC path (//server/share).
+        var gitSafeDirValue = normalized.StartsWith("//", StringComparison.Ordinal)
+            ? "%(prefix)/" + normalized
+            : normalized;
+
         environment[$"GIT_CONFIG_KEY_{count}"] = "safe.directory";
-        environment[$"GIT_CONFIG_VALUE_{count}"] = "*";
+        environment[$"GIT_CONFIG_VALUE_{count}"] = gitSafeDirValue;
         environment["GIT_CONFIG_COUNT"] = (count + 1).ToString(CultureInfo.InvariantCulture);
+        return true;
     }
 
     /// <summary>Hentikan paksa semua proses git aktif secara sinkron (mis. saat jendela ditutup).</summary>
@@ -194,8 +348,11 @@ public sealed partial class GitService
             startInfo.Environment["GIT_TERMINAL_PROMPT"] = "0";
             startInfo.Environment["GCM_INTERACTIVE"] = "never";
 
-            // Izinkan repo lintas owner/drive tanpa menulis apapun ke ~/.gitconfig PC host.
-            ApplySafeDirectoryEnvironment(startInfo.Environment);
+            // Suntikkan safe.directory khusus untuk repository yang sudah dipercaya secara eksplisit oleh pengguna.
+            if (TryGetTrustedDirectory(workingDirectory, out var trustedDirectory))
+            {
+                ApplySafeDirectoryEnvironment(startInfo.Environment, trustedDirectory);
+            }
 
             foreach (var arg in arguments)
             {
@@ -443,12 +600,18 @@ public sealed partial class GitService
             if (!fetchResult.Success)
             {
                 fetchFailed = true;
+                var firstError = fetchResult.Error
+                    .Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries)
+                    .FirstOrDefault()?.Trim();
+                var repoName = Path.GetFileName(repoPath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+                if (IsDubiousOwnershipError(fetchResult.Error))
+                {
+                    onWarning?.Invoke($"Untrusted repository {repoName}: detected dubious ownership. Click Trust to allow this repository in WideGit.");
+                    return CreateUntrustedSnapshot();
+                }
+
                 if (onWarning is not null)
                 {
-                    var firstError = fetchResult.Error
-                        .Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries)
-                        .FirstOrDefault()?.Trim();
-                    var repoName = Path.GetFileName(repoPath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
                     onWarning(string.IsNullOrEmpty(firstError)
                         ? $"Fetch failed for {repoName} (exit code {fetchResult.ExitCode})."
                         : $"Fetch failed for {repoName}: {firstError}");
@@ -464,6 +627,16 @@ public sealed partial class GitService
                 .Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries)
                 .FirstOrDefault()?.Trim();
             var repoName = Path.GetFileName(repoPath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+            if (IsDubiousOwnershipError(statusResult.Error))
+            {
+                if (!fetchFailed)
+                {
+                    onWarning?.Invoke($"Untrusted repository {repoName}: detected dubious ownership. Click Trust to allow this repository in WideGit.");
+                }
+
+                return CreateUntrustedSnapshot();
+            }
+
             if (onWarning is not null && !fetchFailed)
             {
                 onWarning(string.IsNullOrEmpty(firstError)
@@ -471,12 +644,9 @@ public sealed partial class GitService
                     : $"Status failed for {repoName}: {firstError}");
             }
 
-            var errorStatusText = !string.IsNullOrEmpty(firstError)
-                && firstError.Contains("dubious ownership", StringComparison.OrdinalIgnoreCase)
-                    ? "Error — dubious ownership"
-                    : string.IsNullOrEmpty(firstError)
-                        ? "Error — git status failed"
-                        : $"Error — {firstError}";
+            var errorStatusText = string.IsNullOrEmpty(firstError)
+                ? "Error — git status failed"
+                : $"Error — {firstError}";
 
             return new RepoSnapshot(
                 Branch: string.Empty,
@@ -491,7 +661,8 @@ public sealed partial class GitService
                 Behind: 0,
                 IsDirty: false,
                 StatusKind: RepoStatus.Error,
-                StatusText: errorStatusText);
+                StatusText: errorStatusText,
+                IsUntrusted: false);
         }
 
         var parsedStatus = ParsePorcelainV2Status(statusResult.Output);
@@ -589,8 +760,26 @@ public sealed partial class GitService
             behind,
             isDirty,
             statusKind,
-            statusText);
+            statusText,
+            IsUntrusted: false);
     }
+
+    private static RepoSnapshot CreateUntrustedSnapshot() =>
+        new(
+            Branch: string.Empty,
+            RemoteUrl: string.Empty,
+            HasRemote: false,
+            HasUpstream: false,
+            HasCommits: false,
+            LastCommitHash: string.Empty,
+            LastCommitMessage: string.Empty,
+            LastCommitDate: string.Empty,
+            Ahead: 0,
+            Behind: 0,
+            IsDirty: false,
+            StatusKind: RepoStatus.Error,
+            StatusText: "Untrusted — dubious ownership",
+            IsUntrusted: true);
 
     /// <summary>Terapkan RepoSnapshot ke objek RepoInfo (panggil di UI thread jika sudah ter-bind).</summary>
     public static void ApplySnapshot(RepoInfo repo, RepoSnapshot snapshot)
@@ -608,6 +797,7 @@ public sealed partial class GitService
         repo.IsDirty = snapshot.IsDirty;
         repo.StatusKind = snapshot.StatusKind;
         repo.StatusText = snapshot.StatusText;
+        repo.IsUntrusted = snapshot.IsUntrusted;
     }
 
     /// <summary>Parse output "git status --porcelain=v2 --branch".</summary>

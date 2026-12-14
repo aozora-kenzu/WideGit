@@ -133,13 +133,17 @@ public sealed class GitServiceTests
     }
 
     [Fact]
-    public void ApplySafeDirectoryEnvironment_AddsOrAppendsSafeDirectory()
+    public void ApplySafeDirectoryEnvironment_AddsExplicitPathAndRejectsWildcard()
     {
         var emptyEnv = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
-        GitService.ApplySafeDirectoryEnvironment(emptyEnv);
+        Assert.False(GitService.ApplySafeDirectoryEnvironment(emptyEnv, "*"));
+        Assert.False(GitService.ApplySafeDirectoryEnvironment(emptyEnv, "   "));
+        Assert.Empty(emptyEnv);
+
+        Assert.True(GitService.ApplySafeDirectoryEnvironment(emptyEnv, @"C:\repos\WideGit\"));
         Assert.Equal("1", emptyEnv["GIT_CONFIG_COUNT"]);
         Assert.Equal("safe.directory", emptyEnv["GIT_CONFIG_KEY_0"]);
-        Assert.Equal("*", emptyEnv["GIT_CONFIG_VALUE_0"]);
+        Assert.Equal("C:/repos/WideGit", emptyEnv["GIT_CONFIG_VALUE_0"]);
 
         var existingEnv = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase)
         {
@@ -147,12 +151,42 @@ public sealed class GitServiceTests
             ["GIT_CONFIG_KEY_0"] = "core.longpaths",
             ["GIT_CONFIG_VALUE_0"] = "true",
         };
-        GitService.ApplySafeDirectoryEnvironment(existingEnv);
+        Assert.True(GitService.ApplySafeDirectoryEnvironment(existingEnv, @"D:\icons\thesvg"));
         Assert.Equal("2", existingEnv["GIT_CONFIG_COUNT"]);
         Assert.Equal("core.longpaths", existingEnv["GIT_CONFIG_KEY_0"]);
         Assert.Equal("true", existingEnv["GIT_CONFIG_VALUE_0"]);
         Assert.Equal("safe.directory", existingEnv["GIT_CONFIG_KEY_1"]);
-        Assert.Equal("*", existingEnv["GIT_CONFIG_VALUE_1"]);
+        Assert.Equal("D:/icons/thesvg", existingEnv["GIT_CONFIG_VALUE_1"]);
+
+        var uncEnv = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
+        Assert.True(GitService.ApplySafeDirectoryEnvironment(uncEnv, @"\\server\share\repo"));
+        Assert.Equal("%(prefix)///server/share/repo", uncEnv["GIT_CONFIG_VALUE_0"]);
+    }
+
+    [Fact]
+    public void TrustedDirectories_ManageExplicitAllowlistAndIgnoreWildcards()
+    {
+        var service = new GitService("git", ["*", @"D:\icons\thesvg\", "  "]);
+        Assert.True(service.IsTrustedDirectory(@"d:\icons\thesvg"));
+        Assert.False(service.IsTrustedDirectory(@"D:\icons\other-repo"));
+        Assert.Single(service.GetTrustedDirectories());
+        Assert.Equal("D:/icons/thesvg", service.GetTrustedDirectories()[0]);
+
+        Assert.False(service.AddTrustedDirectory("*"));
+        Assert.True(service.AddTrustedDirectory(@"C:\repos\WideGit"));
+        Assert.True(service.IsTrustedDirectory(@"C:\repos\WideGit\"));
+
+        Assert.True(service.RemoveTrustedDirectory(@"D:\icons\thesvg"));
+        Assert.False(service.IsTrustedDirectory(@"D:\icons\thesvg"));
+    }
+
+    [Theory]
+    [InlineData("fatal: detected dubious ownership in repository at 'D:/icons/thesvg'", true)]
+    [InlineData("fatal: repository not found", false)]
+    [InlineData("", false)]
+    public void IsDubiousOwnershipError_DetectsOwnershipFailures(string error, bool expected)
+    {
+        Assert.Equal(expected, GitService.IsDubiousOwnershipError(error));
     }
 
     [Fact]

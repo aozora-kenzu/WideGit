@@ -11,7 +11,7 @@
     <ApplicationIcon>Assets\app-icon.ico</ApplicationIcon>
     <AssemblyName>WideGit</AssemblyName>
     <RootNamespace>WideGit</RootNamespace>
-    <Version>0.1.5</Version>
+    <Version>0.1.6</Version>
     <Product>WideGit</Product>
     <Company>WideGit</Company>
     <Description>Portable Git clone/pull manager</Description>
